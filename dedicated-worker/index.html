@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebView2 Dedicated Worker Sample</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>WebView2 Dedicated Worker Sample</h1>
+        <p>This sample demonstrates the use of Dedicated Workers in WebView2</p>
+      </header>
+
+      <!-- Worker Status -->
+      <section class="worker-section">
+        <h2>Worker Status</h2>
+        <div id="workerStatus" class="status-box">
+          <p>
+            <strong>Dedicated Worker:</strong>
+            <span id="dedicatedStatus">Not Created</span>
+          </p>
+          <p>
+            <strong>Nested Worker:</strong>
+            <span id="nestedStatus">Not Created</span>
+          </p>
+          <p>
+            <strong>IFrame Worker:</strong>
+            <span id="iframeStatus">Not Loaded</span>
+          </p>
+        </div>
+      </section>
+
+
+      <!-- Html Worker Controls -->
+      <div class="controls">
+        <div>
+          <button id="createDedicatedWorker" class="btn btn-primary">
+            Create Dedicated Worker
+          </button>
+          <button id="terminateDedicatedWorker" class="btn btn-danger" disabled>
+            Terminate Dedicated Worker
+          </button>
+        </div>
+        <div>
+          <button id="createNestedWorker" class="btn btn-primary" disabled>
+            Create Nested Worker
+          </button>
+          <button id="terminateNestedWorker" class="btn btn-danger" disabled>
+            Terminate Nested Worker
+          </button>
+        </div>
+        <div>
+          <button id="loadIframe" class="btn btn-primary">
+            Load IFrame with Worker
+          </button>
+          <button id="unloadIframe" class="btn btn-danger" disabled>
+            Unload IFrame
+          </button>
+        </div>
+      </div>
+
+      <!-- Outputs -->
+      <div class="output-section">
+        <h3>Main Output <button for="mainOutput" class="clear-btn btn btn-secondary">Clear Output</button></h3>
+        <div id="mainOutput" class="output-box"></div>
+      </div>
+
+      <div class="output-section">
+        <h3>Dedicated Worker Output <button for="dedicatedWorkerOutput" class="clear-btn btn btn-secondary">Clear Output</button></h3>
+        <div id="dedicatedWorkerOutput" class="output-box"></div>
+      </div>
+
+      <div class="output-section">
+        <h3>Nested Worker Output <button for="nestedWorkerOutput" class="clear-btn btn btn-secondary">Clear Output</button></h3>
+        <div id="nestedWorkerOutput" class="output-box"></div>
+      </div>
+      <div class="output-section">
+        <h3>IFrame Worker Output <button for="iframeWorkerOutput" class="clear-btn btn btn-secondary">Clear Output</button></h3>
+        <div id="iframeWorkerOutput" class="output-box"></div>
+      </div>
+      <div class="output-section">
+        <h3>Host App Logs <button for="hostLogs" class="clear-btn btn btn-secondary">Clear Output</button></h3>
+        <div id="hostLogs" class="output-box"></div>
+      </div>
+
+    </div>
+
+    <div class="iframe-container">
+      <iframe
+        id="workerIframe"
+        style="
+          display: none;
+          width: 100%;
+          height: 200px;
+          border: 1px solid #ccc;
+        "
+      ></iframe>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
