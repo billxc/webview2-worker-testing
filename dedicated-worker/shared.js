@@ -11,6 +11,7 @@ export const LogType = {
     Success: 'success',
     Error: 'error',
     Received: 'received',
+    Native: 'native',
     Iframe: 'iframe'
 };
 
@@ -20,5 +21,30 @@ export const MessageType = {
     CreateNestedWorker: 'create_nested_worker',
     TerminateNestedWorker: 'terminate_nested_worker',
     NestedWorkerCreated: 'nested_worker_created',
+    NestedWorkerTerminated: 'nested_worker_terminated',
+    NestedWorkerReady: 'nested_worker_ready',
     NestedWorkerError: 'nested_worker_error'
 };
+
+export function SendLog(message, logType = 'info') {
+    self.postMessage({
+        type: MessageType.Log,
+        data: message,
+        logType: logType,
+        timestamp: new Date().toISOString()
+    });
+}
+
+export function WorkerListenForNativeLogs() {
+    if (self.chrome && self.chrome.webview && self.chrome.webview.addEventListener) {
+        self.chrome.webview.addEventListener('message', event => {
+            const nativeLog = event.data;
+            self.postMessage({
+                type: MessageType.Log,
+                data: `[Native] ${nativeLog}`,
+                logType: LogType.Native,
+                timestamp: new Date().toISOString()
+            });
+        });
+    }
+}

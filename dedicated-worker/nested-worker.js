@@ -1,17 +1,11 @@
 // nested-worker.js
 // This worker is created by other workers (both dedicated and shared workers)
 
-import { LogTarget, LogType, MessageType } from './shared.js';
-
-console.log('Nested Worker: Started');
-
-let messageCount = 0;
+import { LogTarget, LogType, MessageType,SendLog } from './shared.js';
 
 // Listen for messages from the parent worker
 self.addEventListener('message', function(e) {
-    messageCount++;
     console.log('Nested Worker: Received message:', e.data);
-
     const { type, data, id } = e.data;
 
     switch(type) {
@@ -46,14 +40,4 @@ self.postMessage({
     timestamp: new Date().toISOString()
 });
 
-function SendLog(message, logType = 'info') {
-    console.log(`Dedicated Worker Log [${logType}]:`, message);
-    self.postMessage({
-        type: MessageType.Log,
-        data: message,
-        logType: logType,
-        timestamp: new Date().toISOString()
-    });
-}
-
-SendLog('Nested Worker: Initialization complete', LogType.Success);
+SendLog('Nested Worker Initialization complete', LogType.Success);

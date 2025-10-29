@@ -4,6 +4,16 @@
 // import shared.js content
 import { LogTarget, LogType, MessageType } from './shared.js';
 
+const IDS = {
+    createDedicatedWorker: "createDedicatedWorker",
+    terminateDedicatedWorker: "terminateDedicatedWorker",
+    createNestedWorker: "createNestedWorker",
+    terminateNestedWorker: "terminateNestedWorker",
+    iframeStatus: "iframeStatus",
+    dedicatedStatus: "dedicatedStatus",
+    nestedStatus: "nestedStatus"
+}
+
 class DedicatedWorkerManager {
     constructor() {
         this.dedicatedWorker = null;
@@ -11,6 +21,7 @@ class DedicatedWorkerManager {
         this.initializeEventListeners();
         this.updateStatus();
         this.logInitialMessages();
+        this.initializeNativeLogListening();
     }
 
     // Initialize all event listeners
@@ -25,16 +36,16 @@ class DedicatedWorkerManager {
             }
         }
         // Dedicated Worker controls
-        AddClickListener("createDedicatedWorker", this.createDedicatedWorker.bind(this));
-        AddClickListener("terminateDedicatedWorker", this.terminateDedicatedWorker.bind(this));
+        AddClickListener(IDS.createDedicatedWorker, this.createDedicatedWorker.bind(this));
+        AddClickListener(IDS.terminateDedicatedWorker, this.terminateDedicatedWorker.bind(this));
 
         // Nested Worker controls
-        AddClickListener("createNestedWorker", this.createNestedWorker.bind(this));
-        AddClickListener("terminateNestedWorker", this.terminateNestedWorker.bind(this));
+        AddClickListener(IDS.createNestedWorker, this.createNestedWorker.bind(this));
+        AddClickListener(IDS.terminateNestedWorker, this.terminateNestedWorker.bind(this));
 
         // IFrame controls
-        AddClickListener("loadIframe", this.loadIframe.bind(this));
-        AddClickListener("unloadIframe", this.unloadIframe.bind(this));
+        AddClickListener(IDS.loadIframe, this.loadIframe.bind(this));
+        AddClickListener(IDS.unloadIframe, this.unloadIframe.bind(this));
 
         // Clear output
         document.querySelectorAll('.clear-btn').forEach(button => {
@@ -95,9 +106,10 @@ class DedicatedWorkerManager {
             this.dedicatedWorker = null;
             this.logOutput(LogTarget.Main, '🛑 Dedicated Worker terminated', LogType.Info);
             // Enable/disable buttons
-            document.getElementById('createDedicatedWorker').disabled = false;
-            document.getElementById('terminateDedicatedWorker').disabled = true;
-            document.getElementById('createNestedWorker').disabled = true;
+            document.getElementById(IDS.createDedicatedWorker).disabled = false;
+            document.getElementById(IDS.terminateDedicatedWorker).disabled = true;
+            document.getElementById(IDS.createNestedWorker).disabled = true;
+            document.getElementById(IDS.terminateNestedWorker).disabled = true;
             this.updateStatus();
         }
     }
@@ -109,11 +121,17 @@ class DedicatedWorkerManager {
             case MessageType.NestedWorkerCreated:
                 this.logOutput(LogTarget.Main, '✅ Nested Worker created successfully', LogType.Success);
                 break;
+            case MessageType.NestedWorkerTerminated:
+                this.logOutput(LogTarget.Main, `🛑 Nested Worker Terminated (Javascript)`, LogType.Info);
+                document.getElementById(IDS.terminateNestedWorker).disabled = true;
+                document.getElementById(IDS.createNestedWorker).disabled = false;
+                break;
             case MessageType.NestedWorkerError:
                 this.logOutput(LogTarget.NestedWorker, `❌ Nested Worker Error: ${message.data.message}`, LogType.Error);
+                this.updateStatus();
                 break;
             default:
-                this.logOutput(LogTarget.DedicatedWorker, `📥 Received: ${JSON.stringify(message)}`, LogType.Received);
+                this.logOutput(LogTarget.Main, `📥 Received a message from Dedicated Worker: ${JSON.stringify(message)}`, LogType.Received);
                 break;
         }
     }
@@ -144,7 +162,8 @@ class DedicatedWorkerManager {
         if (this.dedicatedWorker) {
             this.logOutput(LogTarget.Main, '🔄 Requesting dedicated worker to create nested worker...', LogType.Info);
             this.dedicatedWorker.postMessage({ type: MessageType.CreateNestedWorker });
-            document.getElementById('terminateNestedWorker').disabled = false;
+            document.getElementById(IDS.terminateNestedWorker).disabled = false;
+            document.getElementById(IDS.createNestedWorker).disabled = true;
             this.updateStatus();
         } else {
             this.logOutput(LogTarget.Main, '❌ Please create a dedicated worker first', LogType.Error);
@@ -153,9 +172,8 @@ class DedicatedWorkerManager {
 
     // Terminate nested worker
     terminateNestedWorker() {
-        this.logOutput(LogTarget.Main, 'Trying to terminate nested worker...', LogType.Info);
-        this.dedicatedWorker.postMessage({ type: 'terminate_nested_worker' });
-        document.getElementById('terminateNestedWorker').disabled = true;
+        this.logOutput(LogTarget.Main, '🔄 Requesting dedicated worker to terminate nested worker...', LogType.Info);
+        this.dedicatedWorker.postMessage({ type: MessageType.TerminateNestedWorker });
         this.updateStatus();
     }
 
@@ -214,6 +232,31 @@ class DedicatedWorkerManager {
         iframeStatus.textContent = iframeLoaded ? 'Loaded with Worker' : 'Not Loaded';
         iframeStatus.className = iframeLoaded ? 'status-active' : 'status-inactive';
     }
+
+    initializeNativeLogListening(){
+        function stringifyIfNeeded(obj) {
+            if (typeof obj === 'string') {
+                return obj;
+            }
+            try {
+                return JSON.stringify(obj);
+            } catch {
+                return String(obj);
+            }
+        }
+
+        if (window.chrome && window.chrome.webview && window.chrome.webview.addEventListener) {
+            window.chrome.webview.addEventListener('message', event => {
+                const data = event.data;
+                if (data && data.log) {
+                    this.logOutput(LogTarget.HostApplication, `[Native Log] ${stringifyIfNeeded(data.log)}`, LogType.Native);
+                } else {
+                    this.logOutput(LogTarget.Main, `[Native Message] ${stringifyIfNeeded(data)}`, LogType.Native);
+                }
+            });
+        }
+    }
+
 
     // Log output to specified output box
     logOutput(outputId, message, type = LogType.Info) {

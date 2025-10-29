@@ -1,34 +1,39 @@
 // dedicated-worker.js
 // This is a dedicated worker that can receive messages and perform calculations
 
-import { LogTarget, LogType, MessageType } from './shared.js';
+import { LogTarget, LogType, MessageType,SendLog } from './shared.js';
 
+function PostMessage(message) {
+    self.postMessage(message);
+}
 
 class DedicatedWorkerController {
-    constructor() {
-
-    }
-
     init() {
-        this.nestedWorker = null;
-
-        SendLog('Dedicated Worker: Initialized', 'success');
+        SendLog('Dedicated Worker: Initialized', LogType.Success);
         console.log('Dedicated Worker: Started');
 
         // Listen for messages from the main thread
-        self.addEventListener('message', function (e) {
-            SendLog(`Received message: ${JSON.stringify(e.data)}`, LogType.Received);
-            const { type } = e.data;
+        self.addEventListener('message', (event) => {
+            SendLog(`Received message: ${JSON.stringify(event.data)}`, LogType.Received);
+            const { type } = event.data;
 
             switch (type) {
                 case MessageType.CreateNestedWorker:
                     // Create another dedicated worker from within this worker
-                    createNestedWorker();
+                    this.createNestedWorker();
                     break;
                 case MessageType.TerminateNestedWorker:
                     // Terminate the nested worker if it exists
                     SendLog('Terminating nested worker...', LogType.Info);
-
+                    console.log('Terminating nested worker...');
+                    console.log('Nested Worker before terminate:', this.nestedWorker);
+                    this.nestedWorker?.terminate();
+                    this.nestedWorker = null;
+                    self.postMessage({
+                        type: MessageType.NestedWorkerTerminated,
+                        timestamp: new Date().toISOString()
+                    });
+                    console.log('Nested Worker after terminate:', this.nestedWorker);
                     break;
                 default:
                     SendLog(`Unknown message type: ${type}`, LogType.Error);
@@ -36,7 +41,7 @@ class DedicatedWorkerController {
         });
 
         // Handle errors
-        self.addEventListener('error', function (e) {
+        self.addEventListener('error', (e) => {
             console.error('Dedicated Worker Error:', e);
             self.postMessage({
                 type: 'error',
@@ -64,88 +69,74 @@ class DedicatedWorkerController {
         });
 
 
-
-
-        // Function to create a nested worker (worker creating another worker)
-        function createNestedWorker() {
-            try {
-                console.log('Dedicated Worker: Creating nested worker');
-
-                const nestedWorker = new Worker('nested-worker.js', { type: 'module' });
-
-                nestedWorker.addEventListener('message', function (event) {
-                    const data = event.data;
-                    SendLog(`Received message from nested worker: ${JSON.stringify(event.data)}`, LogType.Received);
-                    if (maybeHandleLogForward(data)) {
-                        // Log message was handled
-                        return;
-                    }
-                    switch (data.type) {
-                        case MessageType.NestedWorkerReady:
-                            self.postMessage({
-                                type: MessageType.NestedWorkerReady,
-                                data: data.data,
-                                timestamp: new Date().toISOString()
-                            });
-                            break;
-                        default:
-                            break;
-                    }
-                });
-
-                nestedWorker.addEventListener('error', function (e) {
-                    console.error('Dedicated Worker: Nested worker error:', e);
-                    self.postMessage({
-                        type: MessageType.NestedWorkerError,
-                        data: {
-                            message: e.message,
-                            filename: e.filename,
-                            lineno: e.lineno
-                        },
-                        timestamp: new Date().toISOString()
-                    });
-                });
-
-            } catch (error) {
-                console.error('Dedicated Worker: Failed to create nested worker:', error);
-                self.postMessage({
-                    type: 'nested_worker_error',
-                    data: {
-                        message: 'Failed to create nested worker: ' + error.message
-                    },
-                    timestamp: new Date().toISOString()
-                });
-            }
-        }
-
-        function maybeHandleLogForward(message) {
-            // Forward log messages to the main thread
-            console.log('Maybe handling log forward:', message);
-            if (message.type == MessageType.Log) {
-                self.postMessage({
-                    type: MessageType.LogForward,
-                    originalMessage: message,
-                    originalTarget: LogTarget.NestedWorker,
-                    timestamp: new Date().toISOString()
-                });
-            }
-            return message.type === MessageType.Log;
-        }
-
         SendLog('Dedicated Worker initialized successfully', LogType.Success);
     }
 
-}
+    onNestedWorkerMessage(event) {
+        const data = event.data;
+        // SendLog(`Received message from nested worker: ${JSON.stringify(event.data)}`, LogType.Received);
+        if (this.maybeHandleLogForward(data)) {
+            // Log message was handled
+            return;
+        }
+        switch (data.type) {
+            case MessageType.NestedWorkerReady:
+                SendLog(`Nested Worker is Ready`, LogType.Success);
+                self.postMessage({
+                    type: MessageType.NestedWorkerCreated,
+                    timestamp: new Date().toISOString()
+                });
+                break;
+            default:
+                break;
+        }
+    }
 
+    // Function to create a nested worker (worker creating another worker)
+    createNestedWorker() {
+        try {
+            SendLog('Creating nested worker');
+            this.nestedWorker = new Worker('nested-worker.js', { type: 'module' });
+            this.nestedWorker.addEventListener('message', event => this.onNestedWorkerMessage(event));
 
-function SendLog(message, logType = 'info') {
-    console.log(`Dedicated Worker Log [${logType}]:`, message);
-    self.postMessage({
-        type: MessageType.Log,
-        data: message,
-        logType: logType,
-        timestamp: new Date().toISOString()
-    });
+            this.nestedWorker.addEventListener('error', function (e) {
+                console.error('Dedicated Worker: Nested worker error:', e);
+                self.postMessage({
+                    type: MessageType.NestedWorkerError,
+                    data: {
+                        message: e.message,
+                        filename: e.filename,
+                        lineno: e.lineno
+                    },
+                    timestamp: new Date().toISOString()
+                });
+            });
+
+        } catch (error) {
+            console.error('Dedicated Worker: Failed to create nested worker:', error);
+            self.postMessage({
+                type: MessageType.NestedWorkerError,
+                data: {
+                    message: 'Failed to create nested worker: ' + error.message
+                },
+                timestamp: new Date().toISOString()
+            });
+        }
+    }
+
+    maybeHandleLogForward(message) {
+        // Forward log messages from nested worker to main thread
+        if (message.type == MessageType.Log) {
+            self.postMessage({
+                type: MessageType.LogForward,
+                originalMessage: message,
+                originalTarget: LogTarget.NestedWorker,
+                timestamp: new Date().toISOString()
+            });
+        }
+        return message.type === MessageType.Log;
+    }
+
 }
 
 (new DedicatedWorkerController()).init();
