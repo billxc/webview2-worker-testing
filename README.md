@@ -7,6 +7,12 @@ There are 3 parts in this sample project:
 2. Shared Worker
 3. Service Worker (Not implemented yet)
 
+## Design
+- To make it simple and clear, no external framework is used in this sample.
+- To make it easy to control the host app in the web content, we use `webview-rpc.js` to:
+  - Send commands from the web content to the host app, and host app receives and executes the commands.
+  - Receive logging messages from the host app.
+
 ## APIs covered in this sample
 ### Dedicated Worker
 - DedicatedWorkerCreated event, including:
