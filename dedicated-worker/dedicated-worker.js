@@ -3,10 +3,6 @@
 
 import { LogTarget, LogType, MessageType,SendLog } from './shared.js';
 
-function PostMessage(message) {
-    self.postMessage(message);
-}
-
 class DedicatedWorkerController {
     init() {
         SendLog('Dedicated Worker: Initialized', LogType.Success);

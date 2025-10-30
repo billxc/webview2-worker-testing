@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IFrame Worker Test</title>
+</head>
+<body>
+    <script type="module">
+        // Simply create the worker when iframe loads
+        const iframeWorker = new Worker('iframe-worker.js', { type: 'module' });
+
+        // Forward worker messages to parent
+        iframeWorker.addEventListener('message', (e) => {
+            window.parent.postMessage({
+                type: 'iframe_log',
+                message: e.data.data,
+                logType: e.data.logType
+            }, '*');
+        });
+
+        iframeWorker.addEventListener('error', (e) => {
+            window.parent.postMessage({
+                type: 'iframe_log',
+                message: `Worker Error: ${e.message}`
+            }, '*');
+        });
+    </script>
+</body>
+</html>

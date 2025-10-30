@@ -9,6 +9,8 @@ const IDS = {
     terminateDedicatedWorker: "terminateDedicatedWorker",
     createNestedWorker: "createNestedWorker",
     terminateNestedWorker: "terminateNestedWorker",
+    loadIframe: "loadIframe",
+    unloadIframe: "unloadIframe",
     iframeStatus: "iframeStatus",
     dedicatedStatus: "dedicatedStatus",
     nestedStatus: "nestedStatus"
@@ -18,7 +20,9 @@ class DedicatedWorkerManager {
     constructor() {
         this.dedicatedWorker = null;
         this.nestedWorker = null;
+        this.iframeLoaded = false;
         this.initializeEventListeners();
+        this.initializeIframeMessageListener();
         this.updateStatus();
         this.logInitialMessages();
         this.initializeNativeLogListening();
@@ -179,35 +183,40 @@ class DedicatedWorkerManager {
 
     // Load iframe with worker
     loadIframe() {
-        const iframe = document.getElementById('workerIframe');
-        iframe.style.display = 'block';
+        const container = document.getElementById('iframeContainer');
 
-        // Load the iframe.html file
+        // Create new iframe element
+        const iframe = document.createElement('iframe');
+        iframe.id = 'workerIframe';
+        iframe.style.width = '100%';
+        iframe.style.height = '200px';
+        iframe.style.border = '1px solid #ccc';
+
+        // Set up onload handler
+        iframe.onload = () => {
+            this.iframeLoaded = true;
+            this.logOutput(LogTarget.Main, '✅ IFrame Content loaded', LogType.Success);
+            this.updateStatus();
+        };
+
+        // Add iframe to container and set src
+        container.appendChild(iframe);
         iframe.src = 'iframe.html';
 
-        // Listen for messages from iframe
-        window.addEventListener('message', (e) => {
-            if (e.data && e.data.type === 'iframe_log') {
-                this.logOutput(LogTarget.IframeWorker, `📱 IFrame: ${e.data.message}`, LogType.Iframe);
-            }
-        });
-
-        this.logOutput(LogTarget.IframeWorker, '✅ IFrame loaded with dedicated worker test page', LogType.Success);
-
-        // Enable/disable buttons
+        // Update button states immediately
         document.getElementById('loadIframe').disabled = true;
         document.getElementById('unloadIframe').disabled = false;
-
-        this.updateStatus();
     }
 
     // Unload iframe
     unloadIframe() {
         const iframe = document.getElementById('workerIframe');
-        iframe.src = 'about:blank';
-        iframe.style.display = 'none';
+        if (iframe) {
+            iframe.remove();
+        }
+        this.iframeLoaded = false;
 
-        this.logOutput(LogTarget.IframeWorker, '🛑 IFrame unloaded', LogType.Info);
+        this.logOutput(LogTarget.Main, '🛑 IFrame unloaded', LogType.Info);
 
         // Enable/disable buttons
         document.getElementById('loadIframe').disabled = false;
@@ -228,9 +237,10 @@ class DedicatedWorkerManager {
         nestedStatus.textContent = document.getElementById('terminateNestedWorker').disabled ? 'Not Created' : 'Created';
         nestedStatus.className = document.getElementById('terminateNestedWorker').disabled ? 'status-inactive' : 'status-active';
 
-        const iframeLoaded = !document.getElementById('loadIframe').disabled;
-        iframeStatus.textContent = iframeLoaded ? 'Loaded with Worker' : 'Not Loaded';
-        iframeStatus.className = iframeLoaded ? 'status-active' : 'status-inactive';
+        // Check if iframe element exists in DOM
+        const iframeExists = document.getElementById('workerIframe') !== null;
+        iframeStatus.textContent = (iframeExists && this.iframeLoaded) ? 'Loaded with Worker' : 'Not Loaded';
+        iframeStatus.className = (iframeExists && this.iframeLoaded) ? 'status-active' : 'status-inactive';
     }
 
     initializeNativeLogListening(){
@@ -255,6 +265,15 @@ class DedicatedWorkerManager {
                 }
             });
         }
+    }
+
+    initializeIframeMessageListener() {
+        // Listen for messages from iframe
+        window.addEventListener('message', (e) => {
+            if (e.data && e.data.type === 'iframe_log') {
+                this.logOutput(LogTarget.IframeWorker, e.data.message, e.data.logType || LogType.Info);
+            }
+        });
     }
 
 
