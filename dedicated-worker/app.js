@@ -13,7 +13,11 @@ const IDS = {
     unloadIframe: "unloadIframe",
     iframeStatus: "iframeStatus",
     dedicatedStatus: "dedicatedStatus",
-    nestedStatus: "nestedStatus"
+    nestedStatus: "nestedStatus",
+    sendFromMainWorker: "sendFromMainWorker",
+    sendFromNestedWorker: "sendFromNestedWorker",
+    sendFromIframeWorker: "sendFromIframeWorker",
+    messageInput: "messageInput"
 }
 
 class DedicatedWorkerManager {
@@ -50,6 +54,11 @@ class DedicatedWorkerManager {
         // IFrame controls
         AddClickListener(IDS.loadIframe, this.loadIframe.bind(this));
         AddClickListener(IDS.unloadIframe, this.unloadIframe.bind(this));
+
+        // Message sending controls
+        AddClickListener(IDS.sendFromMainWorker, this.sendFromMainWorker.bind(this));
+        AddClickListener(IDS.sendFromNestedWorker, this.sendFromNestedWorker.bind(this));
+        AddClickListener(IDS.sendFromIframeWorker, this.sendFromIframeWorker.bind(this));
 
         // Clear output
         document.querySelectorAll('.clear-btn').forEach(button => {
@@ -225,6 +234,36 @@ class DedicatedWorkerManager {
         this.updateStatus();
     }
 
+    // Send message from main page to host app
+    sendFromMainWorker() {
+        const message = document.getElementById(IDS.messageInput).value;
+        this.logOutput(LogTarget.Main, `Start Main Worker Sending message to host app: ${message}`);
+        this.dedicatedWorker.postMessage({
+            type: MessageType.SendMessageFromMainWorker,
+            data: message
+        });
+    }
+
+    // Send message from dedicated worker to host app
+    sendFromNestedWorker() {
+        const message = document.getElementById(IDS.messageInput).value;
+        this.logOutput(LogTarget.Main, `Start Nested Worker Sending message to host app: ${message}`);
+        this.dedicatedWorker.postMessage({
+            type: MessageType.SendMessageFromNestedWorker,
+            data: message
+        });
+    }
+
+    // Send message from iframe worker to host app
+    sendFromIframeWorker() {
+        const message = document.getElementById(IDS.messageInput).value;
+        this.logOutput(LogTarget.Main, `Start IFrame Worker Sending message to host app: ${message}`);
+        this.dedicatedWorker.postMessage({
+            type: MessageType.SendMessageFromIframeWorker,
+            data: message
+        });
+    }
+
     // Update status display
     updateStatus() {
         const dedicatedStatus = document.getElementById('dedicatedStatus');
@@ -243,7 +282,7 @@ class DedicatedWorkerManager {
         iframeStatus.className = (iframeExists && this.iframeLoaded) ? 'status-active' : 'status-inactive';
     }
 
-    initializeNativeLogListening(){
+    initializeNativeLogListening() {
         function stringifyIfNeeded(obj) {
             if (typeof obj === 'string') {
                 return obj;

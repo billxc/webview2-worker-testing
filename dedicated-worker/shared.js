@@ -23,7 +23,10 @@ export const MessageType = {
     NestedWorkerCreated: 'nested_worker_created',
     NestedWorkerTerminated: 'nested_worker_terminated',
     NestedWorkerReady: 'nested_worker_ready',
-    NestedWorkerError: 'nested_worker_error'
+    NestedWorkerError: 'nested_worker_error',
+    SendMessageFromMainWorker: 'send_message_from_main_worker',
+    SendMessageFromNestedWorker: 'send_message_from_nested_worker',
+    SendMessageFromIframeWorker: 'send_message_from_iframe_worker',
 };
 
 export function SendLog(message, logType = 'info') {
