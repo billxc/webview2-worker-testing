@@ -9,7 +9,7 @@ self.addEventListener('message', function(e) {
     const { type, data, id } = e.data;
 
     switch(type) {
-        case MessageType.SendMessageFromMainWorker:
+        case MessageType.SendMessageFromNestedWorker:
             SendLog(`Nested Worker Sending message to host app: ${e.data.data}`, LogType.Received);
             e.data.data && self.chrome.webview.postWebMessage(e.data.data);
             break;
