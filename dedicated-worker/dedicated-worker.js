@@ -35,6 +35,10 @@ class DedicatedWorkerController {
                     SendLog(`Dedicated Worker Sending message to host app: ${event.data.data}`, LogType.Received);
                     event.data.data && chrome.webview.postWebMessage(event.data.data);
                     break;
+                case MessageType.SendMessageFromNestedWorker:
+                    SendLog(`Request Nested Worker Sending message to host app: ${event.data.data}`, LogType.Received);
+                    this.nestedWorker.postMessage(event.data);
+                    break;
                 default:
                     SendLog(`Unknown message type: ${type}`, LogType.Error);
             }
